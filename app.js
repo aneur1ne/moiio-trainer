@@ -27,77 +27,171 @@ function prepareQuestion(q) {
   return { ...q };
 }
 
-// ================== СОСТОЯНИЕ ==================
+// ================== ХРАНИЛИЩА ==================
 
-const STORAGE_KEY = "moiio_mistakes_v1";
+const MISTAKES_KEY = "moiio_mistakes_v1";
+const DRAFT_KEY = "moiio_learn_draft_v1";
 
-let mode = null;
+let mode = null;      // "learn" | "test" | "mistakes"
 let pool = [];
 let current = 0;
 let score = 0;
 let answered = false;
 let mistakes = loadMistakes();
-
-// Для теста: массив ответов пользователя по индексам pool
 let userAnswers = [];
+
+// черновик обучения:
+// { ids: [...], current: number, answers: [...], answeredFlags: [...], score: number }
+let draft = loadDraft();
 
 function loadMistakes() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(MISTAKES_KEY);
     return new Set(raw ? JSON.parse(raw) : []);
-  } catch {
-    return new Set();
-  }
+  } catch { return new Set(); }
+}
+function saveMistakes() {
+  localStorage.setItem(MISTAKES_KEY, JSON.stringify([...mistakes]));
 }
 
-function saveMistakes() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...mistakes]));
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function saveDraft() {
+  if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  else localStorage.removeItem(DRAFT_KEY);
 }
 
 // ================== МЕНЮ ==================
 
 function showMenu() {
   $("menu").hidden = false;
+  $("learn-setup").hidden = true;
   $("quiz").hidden = true;
   $("result").hidden = true;
   $("progress").textContent = "";
+
   const n = mistakes.size;
   $("mistakes-info").textContent = n > 0
     ? `Вопросов для работы над ошибками: ${n}`
     : "Ошибок пока нет.";
+
+  // Кнопка «Продолжить обучение»
+  if (draft) {
+    $("continue-learn").hidden = false;
+    $("continue-learn").textContent =
+      `Продолжить обучение (вопрос ${draft.current + 1} из ${draft.ids.length})`;
+  } else {
+    $("continue-learn").hidden = true;
+  }
 }
 
-function startMode(newMode) {
-  mode = newMode;
-  score = 0;
-  current = 0;
-  answered = false;
-  userAnswers = [];
+// ================== ОБУЧЕНИЕ ==================
 
-  if (mode === "learn") {
-    pool = shuffle(QUESTIONS).map(prepareQuestion);
-    $("learn-controls").hidden = false;
-    $("test-controls").hidden = true;
-  } else if (mode === "test") {
-    pool = shuffle(QUESTIONS).slice(0, 24).map(prepareQuestion);
-    userAnswers = new Array(pool.length).fill(null);
-    $("learn-controls").hidden = true;
-    $("test-controls").hidden = false;
-  } else if (mode === "mistakes") {
-    const list = QUESTIONS.filter(q => mistakes.has(q.id));
-    if (list.length === 0) {
-      alert("Ошибок пока нет — сначала пройдите тест или обучение.");
-      return;
-    }
-    pool = shuffle(list).map(prepareQuestion);
-    $("learn-controls").hidden = false;
-    $("test-controls").hidden = true;
-  }
-
+function openLearnSetup() {
   $("menu").hidden = true;
+  $("learn-setup").hidden = false;
+  $("quiz").hidden = true;
+  $("result").hidden = true;
+  $("progress").textContent = "";
+}
+
+function isYesNo(q) {
+  return q.type === "single" &&
+    Array.isArray(q.options) &&
+    q.options.length === 2 &&
+    q.options.includes("Да") &&
+    q.options.includes("Нет");
+}
+
+function startLearn() {
+  const type = $("learn-type").value;         // all | yesno | other
+  let count = Number($("learn-count").value) || 10;
+
+  let list = [...QUESTIONS];
+  if (type === "yesno") list = list.filter(isYesNo);
+  if (type === "other") list = list.filter(q => !isYesNo(q));
+
+  if (list.length === 0) {
+    alert("Нет вопросов выбранного типа.");
+    return;
+  }
+  if (count > list.length) count = list.length;
+  if (count < 1) count = 1;
+
+  list = shuffle(list).slice(0, count);
+
+  pool = list.map(prepareQuestion);
+  current = 0;
+  score = 0;
+  answered = false;
+  userAnswers = new Array(pool.length).fill(null);
+
+  draft = {
+    ids: pool.map(q => q.id),
+    current: 0,
+    answers: new Array(pool.length).fill(null),
+    answeredFlags: new Array(pool.length).fill(false),
+    score: 0
+  };
+  saveDraft();
+
+  mode = "learn";
+  $("learn-setup").hidden = true;
+  $("menu").hidden = true;
+  $("quiz").hidden = false;
+  $("result").hidden = true;
+  $("learn-controls").hidden = false;
+  $("test-controls").hidden = true;
+  render();
+}
+
+function continueLearn() {
+  if (!draft) return;
+
+  // Восстанавливаем вопросы по id
+  const byId = new Map(QUESTIONS.map(q => [q.id, q]));
+  pool = draft.ids.map(id => byId.get(id)).filter(Boolean).map(prepareQuestion);
+  current = draft.current;
+  score = draft.score || 0;
+  answered = false;
+  userAnswers = draft.answers || new Array(pool.length).fill(null);
+
+  mode = "learn";
+  $("menu").hidden = true;
+  $("learn-setup").hidden = true;
   $("result").hidden = true;
   $("quiz").hidden = false;
+  $("learn-controls").hidden = false;
+  $("test-controls").hidden = true;
+
   render();
+
+  // если вопрос уже был отвечен в черновике — восстановим состояние
+  if (draft.answeredFlags && draft.answeredFlags[current]) {
+    answered = true;
+    highlightCorrect(pool[current]);
+    showFeedback(
+      isCorrectForLearn(pool[current], userAnswers[current]),
+      pool[current]
+    );
+    $("check-btn").disabled = true;
+    $("next-btn").hidden = false;
+  }
+}
+
+function saveLearnProgress() {
+  if (!draft) return;
+  draft.current = current;
+  draft.answers = userAnswers;
+  draft.score = score;
+  // answeredFlags
+  draft.answeredFlags = draft.answeredFlags || new Array(pool.length).fill(false);
+  draft.answeredFlags[current] = answered;
+  saveDraft();
 }
 
 // ================== РЕНДЕР ==================
@@ -112,11 +206,8 @@ function render() {
   const box = $("answers");
   box.innerHTML = "";
 
-  if (mode === "test") {
-    renderTestQuestion(q, box);
-  } else {
-    renderLearnQuestion(q, box);
-  }
+  if (mode === "test") renderTestQuestion(q, box);
+  else renderLearnQuestion(q, box);
 }
 
 function renderLearnQuestion(q, box) {
@@ -172,10 +263,7 @@ function renderLearnQuestion(q, box) {
   }
 }
 
-// ---------- ТЕСТ ----------
-
 function renderTestQuestion(q, box) {
-  // Восстанавливаем сохранённый ответ
   const saved = userAnswers[current];
 
   if (q.type === "single") {
@@ -203,7 +291,6 @@ function renderTestQuestion(q, box) {
       div.innerHTML = `<input type="checkbox" value="${i}" ${checked}> ${opt}`;
       if (savedArr.includes(i)) div.classList.add("selected");
       div.onclick = () => {
-        const inp = div.querySelector("input");
         setTimeout(() => {
           const chosen = [...box.querySelectorAll("input:checked")].map(x => Number(x.value));
           userAnswers[current] = chosen;
@@ -249,42 +336,53 @@ function renderTestQuestion(q, box) {
     });
   }
 
-  // Навигация
   $("prev-btn").disabled = current === 0;
-  $("next-test-btn").textContent = current === pool.length - 1 ? "Завершить тест" : "Следующий →";
+  $("next-test-btn").textContent =
+    current === pool.length - 1 ? "Завершить тест" : "Следующий →";
 }
 
-// ================== ПРОВЕРКА (обучение/ошибки) ==================
+// ================== ПРОВЕРКА ==================
+
+function readLearnAnswer(q) {
+  if (q.type === "single") {
+    const chosen = document.querySelector('input[name="ans"]:checked');
+    return chosen ? Number(chosen.value) : null;
+  }
+  if (q.type === "multiple") {
+    return [...document.querySelectorAll('#answers input:checked')].map(i => Number(i.value)).sort();
+  }
+  if (q.type === "number") {
+    const val = $("number-input").value.replace(",", ".").trim();
+    return val === "" ? null : Number(val);
+  }
+  if (q.type === "match") {
+    const selects = [...document.querySelectorAll(".match-row select")];
+    return selects.map(s => s.value === "" ? null : Number(s.value));
+  }
+  return null;
+}
+
+function isCorrectForLearn(q, ans) {
+  if (ans === null || ans === undefined) return false;
+  if (q.type === "single") return Number(ans) === q.correct[0];
+  if (q.type === "multiple") {
+    const a = [...ans].map(Number).sort();
+    const c = [...q.correct].map(Number).sort();
+    return JSON.stringify(a) === JSON.stringify(c);
+  }
+  if (q.type === "number") return Math.abs(Number(ans) - Number(q.correct)) < 1e-6;
+  if (q.type === "match") return q.correct.every((c, i) => Number(ans[i]) === Number(c));
+  return false;
+}
 
 function checkAnswer() {
   if (answered) return;
   const q = pool[current];
-  let ok = false;
-
-  if (q.type === "single") {
-    const chosen = document.querySelector('input[name="ans"]:checked');
-    ok = chosen && Number(chosen.value) === q.correct[0];
-  }
-
-  if (q.type === "multiple") {
-    const chosen = [...document.querySelectorAll('#answers input:checked')]
-      .map(i => Number(i.value)).sort();
-    const correct = [...q.correct].sort();
-    ok = JSON.stringify(chosen) === JSON.stringify(correct);
-  }
-
-  if (q.type === "number") {
-    const val = $("number-input").value.replace(",", ".").trim();
-    ok = val !== "" && Math.abs(Number(val) - Number(q.correct)) < 1e-6;
-  }
-
-  if (q.type === "match") {
-    const selects = [...document.querySelectorAll(".match-row select")];
-    ok = selects.length === q.correct.length &&
-      selects.every((s, i) => Number(s.value) === q.correct[i]);
-  }
+  const ans = readLearnAnswer(q);
+  const ok = isCorrectForLearn(q, ans);
 
   answered = true;
+  userAnswers[current] = ans;
   highlightCorrect(q);
   showFeedback(ok, q);
   $("check-btn").disabled = true;
@@ -292,6 +390,8 @@ function checkAnswer() {
 
   if (ok) score++;
   else { mistakes.add(q.id); saveMistakes(); }
+
+  saveLearnProgress();
 }
 
 function highlightCorrect(q) {
@@ -321,22 +421,52 @@ function showFeedback(ok, q) {
 
 function nextQuestion() {
   current++;
-  if (current >= pool.length) { finish(); return; }
+  if (current >= pool.length) {
+    // Обучение завершено — черновик больше не нужен
+    draft = null;
+    saveDraft();
+    finish();
+    return;
+  }
+  if (mode === "learn") {
+    draft.current = current;
+    saveDraft();
+  }
   render();
 }
 
-function prevTest() {
-  if (current > 0) { current--; render(); }
+function prevTest() { if (current > 0) { current--; render(); } }
+function nextTest() {
+  if (current < pool.length - 1) { current++; render(); }
+  else finishTest();
 }
 
-function nextTest() {
-  if (current < pool.length - 1) {
-    current++;
-    render();
-  } else {
-    finishTest();
+// ================== ВЫХОД В МЕНЮ ==================
+
+function exitToMenu() {
+  if (mode === "learn") {
+    // Показать модалку
+    $("modal").hidden = false;
+    return;
   }
+  // для теста/ошибок — без сохранения
+  showMenu();
 }
+
+$("modal-yes").onclick = () => {
+  saveLearnProgress();
+  $("modal").hidden = true;
+  showMenu();
+};
+$("modal-no").onclick = () => {
+  draft = null;
+  saveDraft();
+  $("modal").hidden = true;
+  showMenu();
+};
+$("modal-cancel").onclick = () => {
+  $("modal").hidden = true;
+};
 
 // ================== ЗАВЕРШЕНИЕ ==================
 
@@ -351,14 +481,12 @@ function finish() {
 
 function answerToString(q, ans) {
   if (ans === null || ans === undefined || ans === "") return "— не отвечено —";
-
   if (q.type === "single") return q.options[ans] ?? "—";
   if (q.type === "multiple") {
     if (!Array.isArray(ans) || ans.length === 0) return "— не отвечено —";
     return ans.map(i => q.options[i]).join("; ");
   }
   if (q.type === "number") return String(ans);
-
   if (q.type === "match") {
     if (!Array.isArray(ans)) return "— не отвечено —";
     return q.left.map((l, i) => {
@@ -381,22 +509,18 @@ function correctToString(q) {
 
 function isCorrect(q, ans) {
   if (ans === null || ans === undefined || ans === "") return false;
-
   if (q.type === "single") return Number(ans) === q.correct[0];
-
   if (q.type === "multiple") {
     if (!Array.isArray(ans)) return false;
     const a = [...ans].map(Number).sort();
     const c = [...q.correct].map(Number).sort();
     return JSON.stringify(a) === JSON.stringify(c);
   }
-
   if (q.type === "number") {
     const v = String(ans).replace(",", ".").trim();
     if (v === "") return false;
     return Math.abs(Number(v) - Number(q.correct)) < 1e-6;
   }
-
   if (q.type === "match") {
     if (!Array.isArray(ans)) return false;
     return q.correct.every((c, i) => Number(ans[i]) === Number(c));
@@ -460,17 +584,64 @@ function finishTest() {
     `<br>Вопросов для работы над ошибками: ${mistakes.size}.`;
 }
 
+// ================== ТЕСТ И ОШИБКИ ==================
+
+function startTest() {
+  mode = "test";
+  score = 0;
+  current = 0;
+  answered = false;
+  pool = shuffle(QUESTIONS).slice(0, 24).map(prepareQuestion);
+  userAnswers = new Array(pool.length).fill(null);
+
+  $("menu").hidden = true;
+  $("learn-setup").hidden = true;
+  $("result").hidden = true;
+  $("quiz").hidden = false;
+  $("learn-controls").hidden = true;
+  $("test-controls").hidden = false;
+  render();
+}
+
+function startMistakes() {
+  const list = QUESTIONS.filter(q => mistakes.has(q.id));
+  if (list.length === 0) {
+    alert("Ошибок пока нет — сначала пройдите тест или обучение.");
+    return;
+  }
+  mode = "mistakes";
+  score = 0;
+  current = 0;
+  answered = false;
+  pool = shuffle(list).map(prepareQuestion);
+  userAnswers = new Array(pool.length).fill(null);
+
+  $("menu").hidden = true;
+  $("learn-setup").hidden = true;
+  $("result").hidden = true;
+  $("quiz").hidden = false;
+  $("learn-controls").hidden = false;
+  $("test-controls").hidden = true;
+  render();
+}
+
 // ================== ОБРАБОТЧИКИ ==================
 
-$("mode-learn").onclick = () => startMode("learn");
-$("mode-test").onclick = () => startMode("test");
-$("mode-mistakes").onclick = () => startMode("mistakes");
+$("mode-learn").onclick = openLearnSetup;
+$("continue-learn").onclick = continueLearn;
+$("learn-start").onclick = startLearn;
+$("learn-back").onclick = showMenu;
+
+$("mode-test").onclick = startTest;
+$("mode-mistakes").onclick = startMistakes;
 
 $("check-btn").onclick = checkAnswer;
 $("next-btn").onclick = nextQuestion;
 
 $("prev-btn").onclick = prevTest;
 $("next-test-btn").onclick = nextTest;
+
+$("exit-btn").onclick = exitToMenu;
 
 $("restart-btn").onclick = showMenu;
 
