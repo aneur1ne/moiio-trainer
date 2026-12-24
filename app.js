@@ -1,6 +1,12 @@
-// ================== ОБЩЕЕ ==================
+// ================== БАЗА ==================
 
 const $ = id => document.getElementById(id);
+
+function on(id, fn) {
+  const el = $(id);
+  if (el) el.onclick = fn;
+  else console.warn("Нет элемента с id:", id);
+}
 
 function shuffle(arr) {
   const a = [...arr];
@@ -32,37 +38,45 @@ function prepareQuestion(q) {
 const MISTAKES_KEY = "moiio_mistakes_v1";
 const DRAFT_KEY = "moiio_learn_draft_v1";
 
-let mode = null;      // "learn" | "test" | "mistakes"
+let mode = null;          // "learn" | "test" | "mistakes"
 let pool = [];
 let current = 0;
 let score = 0;
 let answered = false;
 let mistakes = loadMistakes();
 let userAnswers = [];
-
-// черновик обучения:
-// { ids: [...], current: number, answers: [...], answeredFlags: [...], score: number }
 let draft = loadDraft();
 
 function loadMistakes() {
   try {
     const raw = localStorage.getItem(MISTAKES_KEY);
     return new Set(raw ? JSON.parse(raw) : []);
-  } catch { return new Set(); }
+  } catch (e) {
+    console.warn("Ошибка чтения mistakes:", e);
+    return new Set();
+  }
 }
+
 function saveMistakes() {
-  localStorage.setItem(MISTAKES_KEY, JSON.stringify([...mistakes]));
+  try { localStorage.setItem(MISTAKES_KEY, JSON.stringify([...mistakes])); }
+  catch (e) { console.warn("Ошибка записи mistakes:", e); }
 }
 
 function loadDraft() {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+  } catch (e) {
+    console.warn("Ошибка чтения draft:", e);
+    return null;
+  }
 }
+
 function saveDraft() {
-  if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  else localStorage.removeItem(DRAFT_KEY);
+  try {
+    if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch (e) { console.warn("Ошибка записи draft:", e); }
 }
 
 // ================== МЕНЮ ==================
@@ -79,7 +93,6 @@ function showMenu() {
     ? `Вопросов для работы над ошибками: ${n}`
     : "Ошибок пока нет.";
 
-  // Кнопка «Продолжить обучение»
   if (draft) {
     $("continue-learn").hidden = false;
     $("continue-learn").textContent =
@@ -108,7 +121,7 @@ function isYesNo(q) {
 }
 
 function startLearn() {
-  const type = $("learn-type").value;         // all | yesno | other
+  const type = $("learn-type").value;
   let count = Number($("learn-count").value) || 10;
 
   let list = [...QUESTIONS];
@@ -152,7 +165,6 @@ function startLearn() {
 function continueLearn() {
   if (!draft) return;
 
-  // Восстанавливаем вопросы по id
   const byId = new Map(QUESTIONS.map(q => [q.id, q]));
   pool = draft.ids.map(id => byId.get(id)).filter(Boolean).map(prepareQuestion);
   current = draft.current;
@@ -170,7 +182,6 @@ function continueLearn() {
 
   render();
 
-  // если вопрос уже был отвечен в черновике — восстановим состояние
   if (draft.answeredFlags && draft.answeredFlags[current]) {
     answered = true;
     highlightCorrect(pool[current]);
@@ -188,7 +199,6 @@ function saveLearnProgress() {
   draft.current = current;
   draft.answers = userAnswers;
   draft.score = score;
-  // answeredFlags
   draft.answeredFlags = draft.answeredFlags || new Array(pool.length).fill(false);
   draft.answeredFlags[current] = answered;
   saveDraft();
@@ -422,7 +432,6 @@ function showFeedback(ok, q) {
 function nextQuestion() {
   current++;
   if (current >= pool.length) {
-    // Обучение завершено — черновик больше не нужен
     draft = null;
     saveDraft();
     finish();
@@ -436,37 +445,21 @@ function nextQuestion() {
 }
 
 function prevTest() { if (current > 0) { current--; render(); } }
+
 function nextTest() {
   if (current < pool.length - 1) { current++; render(); }
   else finishTest();
 }
 
-// ================== ВЫХОД В МЕНЮ ==================
+// ================== ВЫХОД ==================
 
 function exitToMenu() {
   if (mode === "learn") {
-    // Показать модалку
     $("modal").hidden = false;
     return;
   }
-  // для теста/ошибок — без сохранения
   showMenu();
 }
-
-$("modal-yes").onclick = () => {
-  saveLearnProgress();
-  $("modal").hidden = true;
-  showMenu();
-};
-$("modal-no").onclick = () => {
-  draft = null;
-  saveDraft();
-  $("modal").hidden = true;
-  showMenu();
-};
-$("modal-cancel").onclick = () => {
-  $("modal").hidden = true;
-};
 
 // ================== ЗАВЕРШЕНИЕ ==================
 
@@ -627,22 +620,36 @@ function startMistakes() {
 
 // ================== ОБРАБОТЧИКИ ==================
 
-$("mode-learn").onclick = openLearnSetup;
-$("continue-learn").onclick = continueLearn;
-$("learn-start").onclick = startLearn;
-$("learn-back").onclick = showMenu;
+on("mode-learn", openLearnSetup);
+on("continue-learn", continueLearn);
+on("learn-start", startLearn);
+on("learn-back", showMenu);
 
-$("mode-test").onclick = startTest;
-$("mode-mistakes").onclick = startMistakes;
+on("mode-test", startTest);
+on("mode-mistakes", startMistakes);
 
-$("check-btn").onclick = checkAnswer;
-$("next-btn").onclick = nextQuestion;
+on("check-btn", checkAnswer);
+on("next-btn", nextQuestion);
 
-$("prev-btn").onclick = prevTest;
-$("next-test-btn").onclick = nextTest;
+on("prev-btn", prevTest);
+on("next-test-btn", nextTest);
 
-$("exit-btn").onclick = exitToMenu;
+on("exit-btn", exitToMenu);
+on("restart-btn", showMenu);
 
-$("restart-btn").onclick = showMenu;
+on("modal-yes", () => {
+  saveLearnProgress();
+  $("modal").hidden = true;
+  showMenu();
+});
+on("modal-no", () => {
+  draft = null;
+  saveDraft();
+  $("modal").hidden = true;
+  showMenu();
+});
+on("modal-cancel", () => {
+  $("modal").hidden = true;
+});
 
 showMenu();
