@@ -8,24 +8,35 @@
 </head>
 <body>
   <header>
-    <h1>Тренажёр «Методы оптимизации и исследование операций»</h1>
-    <div id="progress">Вопрос 0 из 0</div>
+    <h1>Тренажёр «МОиИО»</h1>
+    <div id="progress"></div>
   </header>
 
-  <main id="app">
-    <div id="question-card">
-      <div id="question-text"></div>
-      <div id="answers"></div>
-      <button id="check-btn">Проверить</button>
-      <div id="feedback"></div>
-      <button id="next-btn" hidden>Следующий вопрос →</button>
+  <main>
+    <div id="menu">
+      <h2>Выберите режим</h2>
+      <button id="mode-learn">Обучение</button>
+      <button id="mode-test">Тест (24 вопроса)</button>
+      <button id="mode-mistakes">Работа над ошибками</button>
+      <p id="mistakes-info"></p>
+    </div>
+
+    <div id="quiz" hidden>
+      <div id="question-card">
+        <div id="question-text"></div>
+        <div id="answers"></div>
+        <button id="check-btn">Проверить</button>
+        <div id="feedback"></div>
+        <button id="next-btn" hidden>Следующий вопрос →</button>
+      </div>
+    </div>
+
+    <div id="result" hidden>
+      <h2>Результат</h2>
+      <div id="result-text"></div>
+      <button id="restart-btn">В меню</button>
     </div>
   </main>
-
-  <footer>
-    <button id="restart-btn">Начать заново</button>
-    <span id="score"></span>
-  </footer>
 
   <script src="questions.js"></script>
   <script src="app.js"></script>
