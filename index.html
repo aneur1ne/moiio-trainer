@@ -13,14 +13,35 @@
   </header>
 
   <main>
+    <!-- ГЛАВНОЕ МЕНЮ -->
     <div id="menu">
       <h2>Выберите режим</h2>
       <button id="mode-learn">Обучение</button>
+      <button id="continue-learn" hidden>Продолжить обучение</button>
       <button id="mode-test">Тест (24 вопроса)</button>
       <button id="mode-mistakes">Работа над ошибками</button>
       <p id="mistakes-info"></p>
     </div>
 
+    <!-- НАСТРОЙКА ОБУЧЕНИЯ -->
+    <div id="learn-setup" hidden>
+      <h2>Настройка обучения</h2>
+
+      <label class="field-label">Тип вопросов:</label>
+      <select id="learn-type">
+        <option value="all">Все вопросы</option>
+        <option value="yesno">Только Да/Нет</option>
+        <option value="other">Без Да/Нет</option>
+      </select>
+
+      <label class="field-label">Количество вопросов:</label>
+      <input id="learn-count" type="number" min="1" value="10">
+
+      <button id="learn-start">Начать</button>
+      <button id="learn-back">Назад</button>
+    </div>
+
+    <!-- ВОПРОС -->
     <div id="quiz" hidden>
       <div id="question-card">
         <div id="question-text"></div>
@@ -38,9 +59,12 @@
             <button id="next-test-btn">Следующий →</button>
           </div>
         </div>
+
+        <button id="exit-btn">Выйти в меню</button>
       </div>
     </div>
 
+    <!-- РЕЗУЛЬТАТ -->
     <div id="result" hidden>
       <h2>Результат</h2>
       <div id="result-text"></div>
@@ -48,6 +72,16 @@
       <button id="restart-btn">В меню</button>
     </div>
   </main>
+
+  <!-- МОДАЛКА СОХРАНЕНИЯ -->
+  <div id="modal" hidden>
+    <div id="modal-box">
+      <p id="modal-text">Сохранить черновик обучения?</p>
+      <button id="modal-yes">Сохранить</button>
+      <button id="modal-no">Не сохранять</button>
+      <button id="modal-cancel">Отмена</button>
+    </div>
+  </div>
 
   <script src="questions.js"></script>
   <script src="app.js"></script>
