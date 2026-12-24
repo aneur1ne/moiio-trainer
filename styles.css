@@ -86,4 +86,27 @@ button:disabled { background: #9ca3af; cursor: default; }
 #feedback.ok { color: #16a34a; }
 #feedback.bad { color: #dc2626; }
 
-#result-text { font-size: 1.1rem; margin-bottom: 16px; }
+.nav-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+.nav-row button { flex: 1; margin-top: 0; }
+
+#result-text { font-size: 1.05rem; margin-bottom: 16px; }
+
+.result-item {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #fafafa;
+}
+.result-item.ok { border-left: 6px solid #16a34a; }
+.result-item.bad { border-left: 6px solid #dc2626; }
+.result-item .q { font-weight: 600; margin-bottom: 6px; white-space: pre-wrap; }
+.result-item .ans { font-size: 0.95rem; margin-top: 4px; }
+.result-item .ans.good { color: #16a34a; }
+.result-item .ans.bad { color: #dc2626; }
+.result-item .explain { font-size: 0.9rem; color: #4b5563; margin-top: 4px; }
