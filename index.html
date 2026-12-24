@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тренажёр МОиИО</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Тренажёр «Методы оптимизации и исследование операций»</h1>
+    <div id="progress">Вопрос 0 из 0</div>
+  </header>
+
+  <main id="app">
+    <div id="question-card">
+      <div id="question-text"></div>
+      <div id="answers"></div>
+      <button id="check-btn">Проверить</button>
+      <div id="feedback"></div>
+      <button id="next-btn" hidden>Следующий вопрос →</button>
+    </div>
+  </main>
+
+  <footer>
+    <button id="restart-btn">Начать заново</button>
+    <span id="score"></span>
+  </footer>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
