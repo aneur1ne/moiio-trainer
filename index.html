@@ -25,15 +25,26 @@
       <div id="question-card">
         <div id="question-text"></div>
         <div id="answers"></div>
-        <button id="check-btn">Проверить</button>
-        <div id="feedback"></div>
-        <button id="next-btn" hidden>Следующий вопрос →</button>
+
+        <div id="learn-controls">
+          <button id="check-btn">Проверить</button>
+          <div id="feedback"></div>
+          <button id="next-btn" hidden>Следующий вопрос →</button>
+        </div>
+
+        <div id="test-controls" hidden>
+          <div class="nav-row">
+            <button id="prev-btn">← Предыдущий</button>
+            <button id="next-test-btn">Следующий →</button>
+          </div>
+        </div>
       </div>
     </div>
 
     <div id="result" hidden>
       <h2>Результат</h2>
       <div id="result-text"></div>
+      <div id="result-list"></div>
       <button id="restart-btn">В меню</button>
     </div>
   </main>
