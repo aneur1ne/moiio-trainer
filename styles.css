@@ -22,12 +22,16 @@ main {
   margin: 24px auto;
   padding: 0 16px;
 }
-#question-card {
+
+#menu, #question-card, #result {
   background: #fff;
   border-radius: 12px;
   padding: 24px;
   box-shadow: 0 2px 10px rgba(0,0,0,0.08);
 }
+#menu h2, #result h2 { margin-top: 0; }
+#menu button { display: block; width: 100%; margin-bottom: 10px; }
+
 #question-text { font-size: 1.1rem; margin-bottom: 16px; white-space: pre-wrap; }
 
 .option {
@@ -44,7 +48,7 @@ main {
 .option.correct { border-color: #16a34a; background: #dcfce7; }
 .option.wrong { border-color: #dc2626; background: #fee2e2; }
 
-input[type="text"], input[type="number"] {
+input[type="text"] {
   width: 100%;
   padding: 10px;
   font-size: 1rem;
@@ -82,12 +86,4 @@ button:disabled { background: #9ca3af; cursor: default; }
 #feedback.ok { color: #16a34a; }
 #feedback.bad { color: #dc2626; }
 
-footer {
-  max-width: 800px;
-  margin: 0 auto 32px;
-  padding: 0 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-#restart-btn { background: #6b7280; }
+#result-text { font-size: 1.1rem; margin-bottom: 16px; }
